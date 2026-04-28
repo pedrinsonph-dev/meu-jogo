@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Atendimento Profissional</title>
+
+<style>
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: linear-gradient(135deg,#4facfe,#00f2fe);
+  margin:0;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+}
+
+#game-container {
+  background: rgba(255,255,255,0.15);
+  backdrop-filter: blur(15px);
+  border-radius:20px;
+  padding:30px;
+  width:900px;
+  max-width:95%;
+  text-align:center;
+  color:#fff;
+  box-shadow:0 10px 30px rgba(0,0,0,0.3);
+}
+
+h1 {margin-bottom:15px;}
+
+button {
+  padding:15px;
+  border:none;
+  border-radius:10px;
+  margin:10px 0;
+  width:100%;
+  font-size:16px;
+  cursor:pointer;
+  background:linear-gradient(135deg,#007bff,#00c6ff);
+  color:#fff;
+  transition:0.2s;
+}
+
+button:hover {transform:scale(1.05);}
+
+.correct {background:#28a745 !important;}
+.incorrect {background:#dc3545 !important;}
+.partial {background:#ffc107 !important;color:#000 !important;}
+
+#progress {
+  height:20px;
+  background:#ccc;
+  border-radius:10px;
+  overflow:hidden;
+  margin-top:20px;
+}
+
+#bar {
+  height:100%;
+  width:0%;
+  background:linear-gradient(90deg,#ffcc33,#ff8800);
+  transition:0.5s;
+}
+</style>
+</head>
+
+<body>
+
+<div id="game-container">
+
+<h1>Simulador de Atendimento</h1>
+
+<div id="start">
+<p>Você pode errar no máximo 2 vezes.</p>
+<button onclick="startGame()">Iniciar</button>
+</div>
+
+<div id="game" style="display:none;">
+<h2 id="question"></h2>
+<div id="options"></div>
+<p id="feedback"></p>
+<p id="score"></p>
+
+<div id="progress"><div id="bar"></div></div>
+</div>
+
+<button id="restart" style="display:none;" onclick="location.reload()">Reiniciar</button>
+
+</div>
+
+<script>
+
+// ==== 20 PERGUNTAS COMPLEXAS ====
+const gameData = [
+{q:"Cliente diz que foi cobrado sem usar o serviço.",o:[
+["Investigar histórico antes de responder",1,"Correto! Sempre validar dados."],
+["Dizer que sistema não erra",0,"Errado! Nunca invalide o cliente."],
+["Ignorar cobrança",0,"Errado! Grave falha."],
+["Estornar direto sem verificar",2,"Parcial! Falta análise."]
+]},
+{q:"Cliente ameaça reclamar nas redes sociais.",o:[
+["Manter calma e oferecer solução rápida",1,"Correto! Gestão de crise."],
+["Ignorar ameaça",0,"Errado! Risco de reputação."],
+["Responder de forma ríspida",0,"Errado! Anti-profissional."],
+["Pedir para aguardar sem solução",2,"Parcial! Falta ação."]
+]},
+{q:"Cliente pede desconto fora da política.",o:[
+["Explicar política e oferecer alternativa",1,"Correto! Transparência."],
+["Negar seco",0,"Errado! Falta empatia."],
+["Dar desconto sem autorização",0,"Errado! Quebra regra."],
+["Ignorar pedido",0,"Errado! Péssimo atendimento."]
+]},
+{q:"Sistema está fora do ar.",o:[
+["Informar e atualizar cliente",1,"Correto! Comunicação clara."],
+["Fingir que está normal",0,"Errado! Mentira."],
+["Encerrar atendimento",0,"Errado! Abandono."],
+["Dizer 'tente depois'",2,"Parcial! Pouco suporte."]
+]},
+{q:"Cliente envia mensagem agressiva.",o:[
+["Responder com profissionalismo",1,"Correto! Controle emocional."],
+["Responder no mesmo tom",0,"Errado! Escala conflito."],
+["Ignorar cliente",0,"Errado! Ruim."],
+["Pedir respeito sem ajudar",2,"Parcial! Falta solução."]
+]},
+{q:"Cliente pede algo fora do serviço.",o:[
+["Explicar limites e orientar",1,"Correto! Educação."],
+["Dizer 'não é comigo'",0,"Errado! Frio."],
+["Ignorar",0,"Errado!"],
+["Responder parcialmente",2,"Parcial."]
+]},
+{q:"Cliente diz que já falou com outro atendente.",o:[
+["Revisar histórico e continuar",1,"Correto! Continuidade."],
+["Mandar repetir tudo",0,"Errado! Frustração."],
+["Ignorar histórico",0,"Errado!"],
+["Responder sem ler",0,"Errado!"]
+]},
+{q:"Cliente quer urgência.",o:[
+["Priorizar e alinhar prazo",1,"Correto! Gestão."],
+["Ignorar urgência",0,"Errado!"],
+["Prometer sem cumprir",0,"Errado!"],
+["Dizer 'vou ver'",2,"Parcial."]
+]},
+{q:"Erro interno da empresa.",o:[
+["Assumir erro e corrigir",1,"Correto! Ética."],
+["Culpar cliente",0,"Errado!"],
+["Esconder erro",0,"Errado!"],
+["Corrigir sem explicar",2,"Parcial."]
+]},
+{q:"Cliente não entende solução.",o:[
+["Explicar de forma simples",1,"Correto! Comunicação."],
+["Repetir igual",0,"Errado!"],
+["Ignorar dúvida",0,"Errado!"],
+["Responder rápido sem clareza",2,"Parcial."]
+]},
+// +10 extras
+{q:"Cliente pede reembolso urgente.",o:[
+["Verificar política e agir",1,"Correto!"],
+["Negar direto",0,"Errado!"],
+["Ignorar",0,"Errado!"],
+["Prometer sem verificar",2,"Parcial."]
+]},
+{q:"Cliente indeciso.",o:[
+["Ajudar na decisão",1,"Correto!"],
+["Ignorar",0,"Errado!"],
+["Forçar venda",0,"Errado!"],
+["Responder pouco",2,"Parcial."]
+]},
+{q:"Cliente quer cancelar.",o:[
+["Entender motivo",1,"Correto!"],
+["Cancelar direto",2,"Parcial."],
+["Negar",0,"Errado!"],
+["Ignorar",0,"Errado!"]
+]},
+{q:"Cliente elogia.",o:[
+["Agradecer e reforçar",1,"Correto!"],
+["Ignorar",0,"Errado!"],
+["Responder seco",0,"Errado!"],
+["Resposta curta",2,"Parcial."]
+]},
+{q:"Cliente confuso.",o:[
+["Guiar passo a passo",1,"Correto!"],
+["Ignorar",0,"Errado!"],
+["Resposta técnica demais",2,"Parcial."],
+["Não explicar",0,"Errado!"]
+]},
+{q:"Cliente pede prazo.",o:[
+["Dar prazo real",1,"Correto!"],
+["Inventar prazo",0,"Errado!"],
+["Ignorar",0,"Errado!"],
+["Prazo vago",2,"Parcial."]
+]},
+{q:"Cliente reclama atraso.",o:[
+["Explicar e compensar",1,"Correto!"],
+["Ignorar",0,"Errado!"],
+["Culpar terceiros",0,"Errado!"],
+["Explicar sem solução",2,"Parcial."]
+]},
+{q:"Cliente insiste erro.",o:[
+["Reavaliar caso",1,"Correto!"],
+["Negar sempre",0,"Errado!"],
+["Ignorar",0,"Errado!"],
+["Responder rápido",2,"Parcial."]
+]},
+{q:"Cliente pede ajuda técnica.",o:[
+["Orientar claramente",1,"Correto!"],
+["Ignorar",0,"Errado!"],
+["Responder mal",0,"Errado!"],
+["Parcial",2,"Parcial."]
+]},
+{q:"Cliente finalizando.",o:[
+["Confirmar satisfação",1,"Correto!"],
+["Encerrar seco",0,"Errado!"],
+["Ignorar",0,"Errado!"],
+["Resposta curta",2,"Parcial."]
+]}
+];
+
+// ==== VARIÁVEIS ====
+let i=0, score=0, errors=0;
+
+// ==== INICIAR ====
+function startGame(){
+document.getElementById("start").style.display="none";
+document.getElementById("game").style.display="block";
+loadQuestion();
+}
+
+// ==== PERGUNTA ====
+function loadQuestion(){
+if(i>=gameData.length){endGame();return;}
+
+let q=gameData[i];
+document.getElementById("question").innerText=q.q;
+let optDiv=document.getElementById("options");
+optDiv.innerHTML="";
+
+q.o.forEach(opt=>{
+let btn=document.createElement("button");
+btn.innerText=opt[0];
+
+btn.onclick=()=>{
+if(opt[1]==1){score+=2;btn.classList.add("correct");}
+else if(opt[1]==2){score+=1;errors++;btn.classList.add("partial");}
+else{errors++;btn.classList.add("incorrect");}
+
+document.getElementById("feedback").innerText=opt[2];
+document.getElementById("score").innerText=`Pontuação: ${score} | Erros: ${errors}`;
+
+updateBar();
+
+setTimeout(()=>{
+i++;
+if(errors>2){gameOver();return;}
+loadQuestion();
+},1200);
+};
+
+optDiv.appendChild(btn);
+});
+}
+
+// ==== PROGRESSO ====
+function updateBar(){
+document.getElementById("bar").style.width=((i+1)/gameData.length*100)+"%";
+}
+
+// ==== GAME OVER ====
+function gameOver(){
+document.getElementById("game").style.display="none";
+document.getElementById("restart").style.display="block";
+document.getElementById("restart").innerText="Você foi desligado. Reiniciar";
+}
+
+// ==== FINAL ====
+function endGame(){
+document.getElementById("game").style.display="none";
+document.getElementById("restart").style.display="block";
+
+let medal = score >= 30 ? "🥇 Excelente" :
+            score >= 20 ? "🥈 Bom" : "🥉 Precisa melhorar";
+
+document.getElementById("restart").innerText=
+`Resultado: ${score} pontos - ${medal}`;
+}
+
+</script>
+
+</body>
+</html>
